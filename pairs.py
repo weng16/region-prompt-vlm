@@ -32,6 +32,9 @@ def iou(a, b):
 def select(folder):
     rows = []
     for path in sorted((folder/"labels/train2017").glob("*.txt")):
+        # 压缩包末尾有两个孤立标签，按同名照片与标注的交集取样。
+        if not (folder/"images/train2017"/(path.stem+".jpg")).is_file():
+            continue
         objects = []
         for line in path.read_text().splitlines():
             c, *xywh = line.split()

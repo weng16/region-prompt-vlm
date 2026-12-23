@@ -58,6 +58,7 @@ def summary(data):
         print(m,t,"单题增益及区间",bootstrap(changes),
               "改善/持平/下降",*[sum(f(x) for x in changes) for f in
                                (lambda x:x>0,lambda x:x==0,lambda x:x<0)])
+    print("紧裁相对红框双题增益与区间",bootstrap([int(hits(r,"1")==2)-int(hits(r,"box")==2) for r in data.values()]))
     for m in ["box","1","1.5","fusion"]:
         print(m,"互换后偏向错误分配", [int(i) for i,r in data.items()
               if margins(r,m)[0]<margins(r,m)[1]])
@@ -65,6 +66,6 @@ def summary(data):
 
 if __name__=="__main__":
     data=read()
-    assert len(data)==64 and all(len(row)==5 for row in data.values())
+    assert len(data)==62 and all(len(row)==5 for row in data.values())
     summary(data)
 
