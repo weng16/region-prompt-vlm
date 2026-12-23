@@ -1,0 +1,6 @@
+__pycache__/
+model/
+coco128/
+.venv/
+*.pyc
+
