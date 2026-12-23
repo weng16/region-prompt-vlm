@@ -2,17 +2,18 @@
 <title>本地看图问答</title>
 <style>body{color:#162e36;background:#f3f5f2;font:17px/1.6 "Microsoft YaHei",sans-serif;margin:3% auto;width:90%;max-width:1150px}main{display:grid;grid-template-columns:1.4fr 1fr;gap:30px}canvas{display:block;max-width:100%;max-height:65vh;cursor:crosshair;touch-action:none}h1{font-size:34px;margin:0}p{color:#496466}input,button,textarea{font:inherit}input{margin-bottom:18px;max-width:100%}textarea{box-sizing:border-box;width:100%;border:1px solid #afc5c0;padding:10px}button{background:#05665a;color:white;border:0;border-radius:6px;padding:10px 22px;cursor:pointer}button:disabled{opacity:.6}output{display:block;white-space:pre-wrap;font-size:21px;line-height:1.45}h3{padding-top:12px;margin-bottom:6px;border-top:1px solid #b1c5c3}small{color:#5b7071}@media(max-width:770px){main{display:block}}</style>
 <h1>框选一个物体，比较两次回答</h1><p>选择照片，在图上拖出红框，再用英文提问。模型在本机运行，图片不会上传到外部服务。</p>
-<main><div><input id="pick" type="file" accept="image/*"><canvas width="600" height="350" id="pic"></canvas></div>
+<main><div><button id="example">试试街景图</button>　<input id="pick" type="file" accept="image/*"><canvas width="600" height="350" id="pic"></canvas></div>
 <section><b>提问</b><textarea id="q" rows="3" maxlength="180">What object is shown? Focus on the red box if present. Give a short answer.</textarea>
 <button disabled id="go">开始问答</button><p id="msg">等待选择照片</p><h3>红框整图</h3><output id="a"></output><h3>沿框紧裁</h3><output id="b"></output>
 <p><small>这里使用模型自由生成的回答。论文的二选一评测另行计算，两者的输出可能不同。</small></p></section></main>
 <script>
 const $=id=>document.getElementById(id), pic=$('pic'), pen=pic.getContext('2d'), photo=new Image();
 let origin,box,raw,busy=false;
+$('example').onclick=()=>{if(busy)return;reset();$('pick').value='';photo.src='/sample.jpg';};
 function draw(){pen.drawImage(photo,0,0,pic.width,pic.height);if(box){pen.lineWidth=Math.max(2,pic.width/160);pen.strokeStyle='#ff3024';pen.strokeRect(...box)}}
 function reset(){ $('a').textContent=$('b').textContent=''; $('go').disabled=true }
 $('pick').onchange=e=>{let file=e.target.files[0];if(file){reset();photo.src=URL.createObjectURL(file)}};
-photo.onload=()=>{let r=Math.min(1,1280/Math.max(photo.width,photo.height));pic.width=photo.width*r;pic.height=photo.height*r;box=null;draw();raw=pic.toDataURL('image/jpeg',.96);$('msg').textContent='在照片上拖动框选目标'};
+photo.onload=()=>{let r=Math.min(1,1280/Math.max(photo.width,photo.height));pic.width=photo.width*r;pic.height=photo.height*r;box=null;draw();raw=pic.toDataURL('image/jpeg',.96);$('msg').textContent='在照片上拖动框选目标';if(photo.src.endsWith('/sample.jpg')){box=[52,388,177,157];draw();$('q').value='Is the main object a car or a clock? Respond in one word.';$('go').disabled=false;$('msg').textContent='已框选汽车，可以直接开始问答'}else{$('q').value='What object is shown? Focus on the red box if present. Give a short answer.'}};
 function xy(e){let b=pic.getBoundingClientRect();return [Math.max(0,Math.min(pic.width,(e.clientX-b.x)*pic.width/b.width)),Math.max(0,Math.min(pic.height,(e.clientY-b.y)*pic.height/b.height))]}
 pic.onpointerdown=e=>{if(!raw||busy)return;reset();origin=xy(e);pic.setPointerCapture(e.pointerId)};
 pic.onpointermove=e=>{if(!origin)return;let [x,y]=xy(e),[u,v]=origin;box=[Math.min(x,u),Math.min(y,v),Math.abs(x-u),Math.abs(y-v)];draw()};

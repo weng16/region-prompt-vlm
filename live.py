@@ -21,6 +21,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
+        if self.path=="/sample.jpg":
+            return self.send((ROOT/"sample.jpg").read_bytes(),"image/jpeg")
         if self.path!="/":
             return self.send_error(404)
         self.send((ROOT/"live.html").read_bytes(),"text/html")
