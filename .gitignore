@@ -3,4 +3,5 @@ model/
 coco128/
 .venv/
 *.pyc
+fig/
 
