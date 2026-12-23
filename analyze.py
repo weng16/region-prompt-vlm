@@ -1,7 +1,6 @@
 """以照片为独立单位，统计换框、选项互换和两框联合推断的结果。"""
 import csv
-import itertools
-import math
+import json
 import random
 import statistics as st
 from pathlib import Path
@@ -67,5 +66,15 @@ def summary(data):
 if __name__=="__main__":
     data=read()
     assert len(data)==62 and all(len(row)==5 for row in data.values())
+    items=json.loads((ROOT/"pairs.json").read_text())
+    assert {r["id"] for r in items}==set(data)
     summary(data)
+    for small in [True,False]:
+        group=[(data[r["id"]],k) for r in items for k,o in enumerate(r["objects"])
+               if (o[3]*o[4]<.1)==small]
+        print("小于一成" if small else "至少一成",len(group),
+              [sum((margins(row,m)[k]<0)==k for row,k in group) for m in BASE])
+    for person in [True,False]:
+        subset=[data[r["id"]] for r in items if ("person" in [o[0] for o in r["objects"]])==person]
+        print("人物候选",person,len(subset),sum(hits(r,"1")-hits(r,"box") for r in subset))
 
