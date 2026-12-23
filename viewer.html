@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>换个框，答案会变吗？</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f2;color:#172d35;font:16px/1.5 'Microsoft YaHei',sans-serif}
+main{max-width:1240px;margin:auto;padding:24px 34px}header,.controls,.row,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;padding-bottom:18px;border-bottom:1px solid #ccd7d5}h1{letter-spacing:-1px;font-size:32px;margin:0}small,footer{font-size:14px;color:#52686c}
+button,select{font:inherit;color:inherit;background:white;cursor:pointer;padding:8px 14px;border:1px solid #ccd7d5;border-radius:7px}
+button:hover,select:hover{border-color:#066d61}button.on{background:#006a60;color:white;border-color:#006a60}
+.controls{padding:18px 0}.controls select{max-width:345px}.grow{flex:1}
+article{display:grid;grid-template-columns:1fr 1fr;gap:32px}.stage{background:#14252b;display:grid;place-items:center;border-radius:12px;overflow:hidden;height:clamp(330px,51vh,535px)}
+canvas{width:100%;height:100%;min-height:0;cursor:pointer}
+#right{background:white;padding:20px 26px 14px;border-radius:12px}
+h2{font-size:21px;margin:0 0 10px}b{font-weight:600}.row{border-top:1px solid #dfE6e6;padding:11px 0}.row strong{min-width:105px;text-align:right;font-size:18px}.ok{color:#006a60}.bad{color:#ad371b}
+.row span{font-size:15px}#detail{margin:12px 0 0;font-size:14px;color:#465f65;min-height:42px}
+#zoom{max-width:180px;height:100px;object-fit:contain;background:#eee}#preview{display:flex;gap:18px;align-items:center;padding:18px 0 0}
+nav{margin:10px 0 0}nav button{font-size:14px;padding:6px 12px}
+footer{border-top:1px solid #ccd7d5;margin-top:16px;padding:14px 0}
+@media(max-width:900px){article{grid-template-columns:1fr}main{padding:14px}.stage{height:350px}#right{padding:16px}.row strong{min-width:60px}}
+</style>
+<main>
+<header><div><small>计算机视觉课程设计　 /　 SmolVLM-256M</small><h1>换个框，答案会变吗？</h1></div><div><b>离线实验回放</b><br><small id="summary"></small></div></header>
+<div class="controls"><button id="prev">上一张</button><select id="which" aria-label="实验图像"></select><button id="next">下一张</button><div class="grow"></div><button id="k0"></button><button id="k1"></button></div>
+<article><div><div class="stage"><canvas id="photo" width="1100" height="960" aria-label="点击照片中的另一个标注目标可以换框"></canvas></div>
+<nav><small>切换左图</small><button data-m="box">红框</button><button data-m="1">紧裁</button><button data-m="1.5">1.5 倍</button><button data-m="2.5">2.5 倍</button><button data-m="full">原图</button></nav>
+</div>
+<div id="right"><h2 id="question"></h2><div id="rows"></div><div id="preview"><img id="zoom" alt="目标的紧裁图"><div id="truth"></div></div><p id="detail"></p></div>
+</article>
+<footer>点击上方目标按钮，或在红框图中点选另一个物体。每行都来自同一模型的实测结果。交换两次选项顺序后合并分数，分差越接近零，判断越容易翻转。分差不代表概率。<br>图片来自 COCO128。网页读取已保存的实验结果，现场上传图片问答请运行 live.py。</footer>
+</main>
+<script>
+const records=/*DATA*/[], $=id=>document.getElementById(id), modes=['full','box','1','1.5','2.5'], names=['无框整图','红框整图','沿框紧裁','外扩至 1.5 倍','外扩至 2.5 倍'];
+const image=new Image(), c=$('photo'), ctx=c.getContext('2d');
+let current=Math.max(0,records.findIndex(r=>Number(r.id)===64)), k=0, mode='box', frame;
+const margin=([a,b])=>(a-b)/2;
+function answer(r,m,t){return +(margin(r.scores[m][t])<0)}
+records.forEach((r,j)=>$('which').add(new Option(String(j+1).padStart(2,'0')+'　'+r.labels.join(' / ')+'　#'+Number(r.id),j)));
+function load(j){current=(j+records.length)%records.length;k=0;mode='box';$('which').value=current;image.onload=render;image.src=records[current].src}
+function bounds(o,f){let [,x,y,w,h]=o,W=image.width,H=image.height;let l=Math.max(0,Math.round((x-w*f/2)*W)),t=Math.max(0,Math.round((y-h*f/2)*H));return [l,t,Math.min(W,Math.round((x+w*f/2)*W))-l,Math.min(H,Math.round((y+h*f/2)*H))-t]}
+function render(){
+ let r=records[current],box=bounds(r.objects[k],1),crop=Number(mode)?bounds(r.objects[k],+mode):[0,0,image.width,image.height];
+ let [, ,w,h]=crop,scale=Math.min(c.width/w,c.height/h),x=(c.width-w*scale)/2,y=(c.height-h*scale)/2;frame=[x,y,scale];
+ ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(image,...crop,x,y,w*scale,h*scale);
+ if(mode==='box'){ctx.strokeStyle='#ff3025';ctx.lineWidth=7;ctx.strokeRect(x+box[0]*scale,y+box[1]*scale,box[2]*scale,box[3]*scale)}
+ let z=document.createElement('canvas');z.width=box[2];z.height=box[3];z.getContext('2d').drawImage(image,...box,0,0,z.width,z.height);$('zoom').src=z.toDataURL();
+ $('question').textContent='模型选了哪个？　'+r.labels.join(' 还是 ');
+ $('summary').textContent=records.length+' 张照片　'+records.length*2+' 个目标　5 种视图';
+ for(let i=0;i<2;i++){let b=$('k'+i);b.textContent='框选'+r.labels[i];b.className=i===k?'on':''}
+ document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.m===mode?'on':'');
+ $('rows').innerHTML=modes.map((m,i)=>{let p=answer(r,m,k);return '<div class="row"><b class="grow">'+names[i]+'</b><span>分差 '+Math.abs(margin(r.scores[m][k])).toFixed(3)+'</span><strong class="'+(p===k?'ok':'bad')+'">'+r.labels[p]+(p===k?' ✓':' ✗')+'</strong></div>'}).join('');
+ $('truth').innerHTML='<small>标注答案</small><h2>'+r.labels[k]+' · '+r.objects[k][0]+'</h2>';
+ const both=m=>[0,1].filter(t=>answer(r,m,t)===t).length;
+ $('detail').textContent='这张照片的两个目标中，红框整图答对 '+both('box')+' 个，沿框紧裁答对 '+both('1')+' 个。';
+}
+$('which').onchange=e=>load(+e.target.value);$('prev').onclick=()=>load(current-1);$('next').onclick=()=>load(current+1);
+for(let i=0;i<2;i++)$('k'+i).onclick=()=>{k=i;mode='box';render()};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;render()});
+c.onclick=e=>{if(!frame||!['full','box'].includes(mode))return;let [x,y,f]=frame,[l,t,w,h]=bounds(records[current].objects[1-k],1);let a=(e.offsetX*c.width/c.clientWidth-x)/f,b=(e.offsetY*c.height/c.clientHeight-y)/f;if(a>=l&&a<=l+w&&b>=t&&b<=t+h){k=1-k;mode='box';render()}};
+if(records.length)load(current)
+</script></html>
